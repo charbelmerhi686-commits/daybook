@@ -595,6 +595,8 @@
           <div class="metric-card"><div class="m-label">Still owed</div><div class="m-value mono" id="custOwed" style="color:var(--warning);">$0.00</div></div>
         </div>
 
+        <button class="btn block" type="button" id="renameCustBtn" style="margin-top:12px;" hidden>Rename or merge this customer</button>
+
         <div id="customerBranches" hidden>
           <div class="section-head" style="margin-top:20px;"><h2>Branches</h2><span class="meta" id="custBranchCount"></span></div>
           <div class="branch-list" id="customerBranchList"></div>
@@ -642,7 +644,7 @@
           <button class="btn danger" id="clearAllBtn" type="button">Clear all data</button>
         </div>
       </div>
-      <p class="about">Daybook saves every entry on this device using IndexedDB with a localStorage mirror.<br>Nothing is sent anywhere, ever.<br>Build 2026-11-27-1</p>
+      <p class="about">Daybook saves every entry on this device using IndexedDB with a localStorage mirror.<br>Nothing is sent anywhere, ever.<br>Build 2026-11-27-2</p>
     </section>
 
   </main>
@@ -2174,6 +2176,71 @@
     var list = document.getElementById("customerInvoiceList");
     list.innerHTML = "";
     invoices.forEach(function(t){ list.appendChild(entryRow(t, true, isGroup)); });
+
+    var renameBtn = document.getElementById("renameCustBtn");
+    renameBtn.hidden = isGroup;
+    renameBtn.onclick = isGroup ? null : function(){ openRenameCustomer(name); };
+  }
+
+  // ---------- rename / merge a customer ----------
+  // Rewrites the customer name on every invoice that carries it. Typing the
+  // name of an existing customer merges the two into one.
+  function openRenameCustomer(oldName){
+    var oldKey = oldName.toLowerCase();
+    gmTitle.textContent = "Rename or merge";
+    gmSub.textContent = "Every invoice from “" + oldName + "” will use the new name. Pick an existing customer's name to merge them into one.";
+    gmBody.innerHTML = "";
+    gmActions.innerHTML = "";
+
+    var field = document.createElement("div");
+    field.className = "field";
+    field.innerHTML = '<label>New name</label><input class="text-input" type="text" list="renameNames" autocomplete="off"><datalist id="renameNames"></datalist>';
+    var input = field.querySelector("input");
+    var dl = field.querySelector("datalist");
+    input.value = oldName;
+    knownPayers().forEach(function(n){
+      if (n.toLowerCase() === oldKey) return;
+      var o = document.createElement("option");
+      o.value = n;
+      dl.appendChild(o);
+    });
+    gmBody.appendChild(field);
+
+    gmActions.appendChild(mkBtn("Cancel", "", closeGroupsManager));
+    gmActions.appendChild(mkBtn("Apply", "primary", function(){
+      var nn = input.value.trim();
+      if (!nn){ showAlert("Type the name to use."); return; }
+      if (nn === oldName){ closeGroupsManager(); return; }
+      var affected = state.tx.filter(function(t){ return t.type === "income" && payerNameOf(t).toLowerCase() === oldKey; });
+      var merging = nn.toLowerCase() !== oldKey && knownPayers().some(function(n){ return n.toLowerCase() === nn.toLowerCase(); });
+      var msg = "Change " + affected.length + (affected.length === 1 ? " invoice" : " invoices") + " from “" + oldName + "” to “" + nn + "”" +
+        (merging ? " (they'll merge with the existing “" + nn + "”)" : "") + "? Amounts and dates stay the same.";
+      showConfirm(msg, "Apply").then(function(ok){
+        if (!ok) return;
+        affected.forEach(function(t){
+          // If the name only lived in the note, clear that note so the old
+          // spelling doesn't linger beside the new one.
+          if (!(t.payer && t.payer.trim()) && t.note && t.note.trim().toLowerCase() === oldKey) t.note = "";
+          t.payer = nn;
+        });
+        // Keep any mother-client membership pointing at the new spelling.
+        var newKey = nn.toLowerCase();
+        getGroups().forEach(function(g){
+          var i = (g.branches || []).indexOf(oldKey);
+          if (i === -1) return;
+          g.branches.splice(i, 1);
+          if (g.branches.indexOf(newKey) === -1) g.branches.push(newKey);
+        });
+        save();
+        gmOverlay.hidden = true;
+        refreshViews();
+        var sel = document.getElementById("customerPicker");
+        sel.value = "c:" + nn;
+        if (sel.value === "c:" + nn) renderCustomerInvoices(sel.value);
+        showToast(merging ? "Merged into " + nn : "Renamed to " + nn);
+      });
+    }));
+    gmOverlay.hidden = false;
   }
 
   // ---------- mother clients: manage screen ----------
