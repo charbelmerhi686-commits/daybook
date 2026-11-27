@@ -304,6 +304,32 @@
     border:1px solid var(--border-strong); background:var(--surface-raised); color:var(--income);
     font-size:11px; font-weight:700; padding:4px 10px; border-radius:999px; flex:none;
   }
+  .cag-sub{ font-size:11.5px; color:var(--ink-muted); margin-top:2px; }
+  .cag-inv-date .cag-branch{ color:var(--ink-2); font-weight:600; }
+
+  .btn.block{ display:block; width:100%; }
+  #groupsOverlay{ z-index:40; }
+  #confirmOverlay{ z-index:50; }
+  .branch-list{ display:flex; flex-direction:column; gap:8px; }
+  .branch-row{
+    display:flex; align-items:center; gap:10px; width:100%; text-align:left;
+    background:var(--surface-raised); border:1px solid var(--border); border-radius:12px; padding:11px 12px;
+  }
+  .branch-row .br-name{ flex:1; min-width:0; font-size:14px; font-weight:600; color:var(--ink); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .branch-row .br-name small{ display:block; font-size:11.5px; font-weight:500; color:var(--ink-muted); }
+  .branch-row .br-owed{ font-size:12px; font-weight:700; color:var(--warning); flex:none; }
+  .branch-row .br-total{ font-size:13px; font-weight:600; color:var(--ink); flex:none; }
+  .branch-row .br-chev{ color:var(--ink-muted); flex:none; }
+  .gm-check{ display:flex; align-items:center; gap:10px; padding:10px 4px; border-bottom:1px solid var(--border); font-size:14px; }
+  .gm-check input{ width:18px; height:18px; flex:none; accent-color:var(--accent); }
+  .gm-check .gm-name{ flex:1; min-width:0; }
+  .gm-check .gm-in{ font-size:11px; color:var(--ink-muted); }
+  .gm-tools{ display:flex; gap:8px; margin:8px 0 6px; }
+  .gm-tools .btn{ flex:1; padding:8px 10px; font-size:12.5px; }
+  .sales-total{ font-size:26px; font-weight:700; margin:2px 0 10px; }
+  .sales-select{ width:auto; padding:6px 30px 6px 10px; font-size:13px; }
+  .cat-legend .owed{ color:var(--warning); font-size:11.5px; font-weight:600; }
+
   .donut-toggle{ display:flex; gap:6px; }
   .donut-toggle button{ border:1px solid var(--border-strong); background:var(--surface-2); color:var(--ink-2); font-size:12px; font-weight:600; padding:4px 10px; border-radius:999px; }
   .donut-toggle button.active{ background:var(--accent); border-color:var(--accent); color:var(--accent-ink); }
@@ -538,14 +564,28 @@
         <div class="pm-bar" id="pmBar"></div>
         <div class="cat-legend" id="pmLegend"></div>
       </div>
+
+      <div class="chart-card">
+        <div class="section-head" style="margin-bottom:8px;">
+          <h3 style="margin:0;">Monthly sales</h3>
+          <select class="text-input sales-select" id="salesMonth" aria-label="Month"></select>
+        </div>
+        <div class="sub" id="salesSub">Everything sold in the month, including credit invoices not paid yet</div>
+        <div class="sales-total mono" id="salesTotal"></div>
+        <div class="pm-bar" id="salesBar"></div>
+        <div class="cat-legend" id="salesLegend"></div>
+        <div class="section-head" style="margin-top:18px;margin-bottom:0;"><h3 style="margin:0;">By customer</h3></div>
+        <div class="cat-legend" id="salesCustomers"></div>
+      </div>
     </section>
 
     <!-- ============ CUSTOMERS ============ -->
     <section class="screen" id="screen-customers" hidden>
-      <div class="field" style="margin-bottom:16px;">
+      <div class="field" style="margin-bottom:10px;">
         <label>Customer</label>
         <select class="text-input" id="customerPicker"></select>
       </div>
+      <button class="btn block" type="button" id="manageGroupsBtn" style="margin-bottom:16px;">Mother clients &amp; branches</button>
 
       <div id="customerEmpty" class="empty-state">Pick a customer above to see every sale you've logged for them — paid and unpaid, with dates.</div>
 
@@ -554,6 +594,12 @@
           <div class="metric-card income"><div class="m-label">Total invoiced</div><div class="m-value mono" id="custTotal">$0.00</div></div>
           <div class="metric-card"><div class="m-label">Still owed</div><div class="m-value mono" id="custOwed" style="color:var(--warning);">$0.00</div></div>
         </div>
+
+        <div id="customerBranches" hidden>
+          <div class="section-head" style="margin-top:20px;"><h2>Branches</h2><span class="meta" id="custBranchCount"></span></div>
+          <div class="branch-list" id="customerBranchList"></div>
+        </div>
+
         <div class="section-head" style="margin-top:20px;"><h2>Invoices</h2><span class="meta" id="custCount"></span></div>
         <div class="entry-list" id="customerInvoiceList"></div>
       </div>
@@ -596,7 +642,7 @@
           <button class="btn danger" id="clearAllBtn" type="button">Clear all data</button>
         </div>
       </div>
-      <p class="about">Daybook saves every entry on this device using IndexedDB with a localStorage mirror.<br>Nothing is sent anywhere, ever.<br>Build 2026-10-13-2</p>
+      <p class="about">Daybook saves every entry on this device using IndexedDB with a localStorage mirror.<br>Nothing is sent anywhere, ever.<br>Build 2026-11-27-1</p>
     </section>
 
   </main>
@@ -684,6 +730,16 @@
         <button class="btn" type="button" id="confirmCancelBtn">Cancel</button>
         <button class="btn primary" type="button" id="confirmOkBtn">OK</button>
       </div>
+    </div>
+  </div>
+
+  <div class="overlay" id="groupsOverlay" hidden>
+    <div class="sheet sheet-scrollable">
+      <div class="sheet-handle"></div>
+      <h2 class="tight" id="gmTitle">Mother clients</h2>
+      <div class="sheet-sub" id="gmSub"></div>
+      <div class="sheet-scroll-area" id="gmBody"></div>
+      <div class="sheet-actions" id="gmActions"></div>
     </div>
   </div>
 
@@ -1101,11 +1157,15 @@
     var order = [];
     state.tx.forEach(function(t){
       if (!(t.type==="income" && t.paymentMethod==="credit" && !t.paid)) return;
-      var raw = payerNameOf(t);
+      // Branches roll up into their mother client; everyone else stays
+      // an account of their own.
+      var raw = customerGroupName(t);
       var key = raw ? raw.toLowerCase() : "unnamed";
-      if (!accounts[key]){ accounts[key] = {name: raw || "No name", total: 0, items: []}; order.push(key); }
+      if (!accounts[key]){ accounts[key] = {name: raw || "No name", total: 0, items: [], branches: {}}; order.push(key); }
       accounts[key].total += t.amount;
       accounts[key].items.push(t);
+      var br = payerNameOf(t);
+      if (br) accounts[key].branches[br.toLowerCase()] = true;
     });
 
     if (!order.length){
@@ -1137,6 +1197,15 @@
         '<span class="cag-total mono">'+formatMoney(acc.total)+'</span>';
       group.appendChild(header);
 
+      var isMother = !!groupByName(key);
+      if (isMother){
+        var nBr = Object.keys(acc.branches).length;
+        var subEl = document.createElement("div");
+        subEl.className = "cag-sub";
+        subEl.textContent = "Mother client · " + nBr + (nBr === 1 ? " branch owes" : " branches owe");
+        group.appendChild(subEl);
+      }
+
       if (acc.items.length > 1){
         var markAllBtn = document.createElement("button");
         markAllBtn.type = "button";
@@ -1154,12 +1223,13 @@
       acc.items.forEach(function(t){
         var row = document.createElement("div");
         row.className = "cag-invoice";
+        var branchName = isMother ? payerNameOf(t) : "";
         row.innerHTML =
-          '<span class="cag-inv-date">'+formatShort(t.date)+'</span>' +
+          '<span class="cag-inv-date">'+formatShort(t.date)+(branchName ? ' · <span class="cag-branch">'+escapeHtml(branchName)+'</span>' : '')+'</span>' +
           '<span class="cag-inv-amt mono">'+formatMoney(t.amount)+'</span>' +
           '<button type="button" class="cag-inv-pay">Paid</button>';
         row.querySelector(".cag-inv-pay").addEventListener("click", function(){
-          var msg = "Mark this "+formatMoney(t.amount)+" sale from "+acc.name+" ("+formatShort(t.date)+") as paid?";
+          var msg = "Mark this "+formatMoney(t.amount)+" sale from "+(branchName || acc.name)+" ("+formatShort(t.date)+") as paid?";
           showConfirm(msg, "Mark paid").then(function(ok){ if (ok) markPaidNow([t]); });
         });
         invoicesEl.appendChild(row);
@@ -1180,7 +1250,7 @@
     if (e.target === document.getElementById("creditAccountsOverlay")) document.getElementById("creditAccountsOverlay").hidden = true;
   });
 
-  function entryRow(t, showDate){
+  function entryRow(t, showDate, showCustomer){
     var row = document.createElement("div");
     row.className = "entry";
     var color = catColor(catIndex(t.type, t.category));
@@ -1196,11 +1266,17 @@
     var dateLine = showDate
       ? '<div class="note" style="color:var(--ink-muted);">'+formatShort(t.date)+'</div>'
       : "";
+    // In a mother-client view, say which branch each invoice belongs to.
+    // Credit rows already carry the name in their badge.
+    var branchLine = (showCustomer && !isCredit && t.payer && t.payer.trim())
+      ? '<div class="note" style="color:var(--ink-2);font-weight:600;">'+escapeHtml(t.payer.trim())+'</div>'
+      : "";
     row.innerHTML =
       '<span class="swatch" style="background:'+color+'"></span>' +
       '<div class="body">' +
         '<div class="cat">'+catLabel(t.type, t.category)+'</div>' +
         dateLine +
+        branchLine +
         (t.note ? '<div class="note">'+escapeHtml(t.note)+'</div>' : '') +
         creditBadge +
       '</div>' +
@@ -1262,6 +1338,38 @@
     if (p) return p;
     var n = t.note && t.note.trim();
     return n || "";
+  }
+
+  // ---------- mother clients ----------
+  // A mother client is a named bundle of customer names ("branches"), stored
+  // in settings.groups as [{name, branches:[lowercased customer names]}].
+  // Entries are never rewritten — a customer is only *looked up* in a group
+  // at display time, so grouping/ungrouping can't damage any invoice.
+  function getGroups(){
+    if (!Array.isArray(state.settings.groups)) state.settings.groups = [];
+    return state.settings.groups;
+  }
+  function groupOfKey(key){
+    var gs = getGroups();
+    for (var i = 0; i < gs.length; i++){
+      if (gs[i] && Array.isArray(gs[i].branches) && gs[i].branches.indexOf(key) !== -1) return gs[i];
+    }
+    return null;
+  }
+  function groupByName(lowerName){
+    var gs = getGroups();
+    for (var i = 0; i < gs.length; i++){
+      if (gs[i] && String(gs[i].name).toLowerCase() === lowerName) return gs[i];
+    }
+    return null;
+  }
+  // The name an invoice is accounted under: its mother client if its customer
+  // belongs to one, otherwise the customer's own name.
+  function customerGroupName(t){
+    var raw = payerNameOf(t);
+    if (!raw) return "";
+    var g = groupOfKey(raw.toLowerCase());
+    return g ? g.name : raw;
   }
 
   function escapeHtml(s){
@@ -1434,9 +1542,112 @@
       document.getElementById("pmLegend").innerHTML = '<div class="empty-state">Couldn’t draw this chart.</div>';
     }
 
+    try { renderMonthlySales(all); } catch(e){
+      console.error("Daybook: monthly sales failed", e);
+      document.getElementById("salesTotal").textContent = "";
+      document.getElementById("salesBar").innerHTML = "";
+      document.getElementById("salesLegend").innerHTML = '<div class="empty-state">Couldn’t draw this section.</div>';
+      document.getElementById("salesCustomers").innerHTML = "";
+    }
+
     document.getElementById("balSub").textContent = formatShort(start) + " – " + formatShort(end);
     document.getElementById("barSub").textContent = dayCount <= 31 ? "By day" : (dayCount <= 92 ? "By week" : "By month");
   }
+
+  // ---------- monthly sales ----------
+  // Sale-date based on purpose: a credit invoice counts in the month it was
+  // sold, whether or not it has been collected yet.
+  var MONTH_NAMES = ["January","February","March","April","May","June","July","August","September","October","November","December"];
+  function monthLabel(ym){
+    var m = parseInt(ym.slice(5,7), 10);
+    return (MONTH_NAMES[m-1] || ym) + " " + ym.slice(0,4);
+  }
+  function renderMonthlySales(all){
+    var sel = document.getElementById("salesMonth");
+    var prev = sel.value;
+    var thisMonth = todayISO().slice(0,7);
+
+    var months = {};
+    months[thisMonth] = true;
+    all.forEach(function(t){ if (t.type === "income" && /^\d{4}-\d{2}/.test(t.date)) months[t.date.slice(0,7)] = true; });
+    var list = Object.keys(months).sort().reverse();
+    sel.innerHTML = "";
+    list.forEach(function(ym){
+      var o = document.createElement("option");
+      o.value = ym;
+      o.textContent = monthLabel(ym);
+      sel.appendChild(o);
+    });
+    sel.value = list.indexOf(prev) !== -1 ? prev : thisMonth;
+    var ym = sel.value;
+
+    var cash = 0, paid = 0, unpaid = 0, count = 0;
+    var cust = {}, custOrder = [];
+    all.forEach(function(t){
+      if (t.type !== "income" || t.date.slice(0,7) !== ym) return;
+      count++;
+      var isUnpaid = false;
+      if (t.paymentMethod === "credit"){
+        if (t.paid) paid += t.amount; else { unpaid += t.amount; isUnpaid = true; }
+      } else {
+        cash += t.amount;
+      }
+      var label = customerGroupName(t) || "No name";
+      var k = label.toLowerCase();
+      if (!cust[k]){ cust[k] = {label: label, total: 0, unpaid: 0}; custOrder.push(k); }
+      cust[k].total += t.amount;
+      if (isUnpaid) cust[k].unpaid += t.amount;
+    });
+    var total = cash + paid + unpaid;
+
+    document.getElementById("salesTotal").textContent = formatMoney(total);
+    document.getElementById("salesSub").textContent = count
+      ? count + (count === 1 ? " sale" : " sales") + " in " + monthLabel(ym) + " — including credit invoices not paid yet"
+      : "Everything sold in the month, including credit invoices not paid yet";
+
+    var barEl = document.getElementById("salesBar");
+    var legendEl = document.getElementById("salesLegend");
+    var custEl = document.getElementById("salesCustomers");
+    barEl.innerHTML = ""; legendEl.innerHTML = ""; custEl.innerHTML = "";
+    if (total <= 0){
+      legendEl.innerHTML = '<div class="empty-state" style="padding:10px;">No sales in ' + escapeHtml(monthLabel(ym)) + '.</div>';
+      return;
+    }
+
+    var css = getComputedStyle(document.documentElement);
+    [
+      {label:"Cash", value:cash, cssVar:"--income"},
+      {label:"Credit · Paid", value:paid, cssVar:"--accent"},
+      {label:"Credit · Unpaid", value:unpaid, cssVar:"--warning"}
+    ].forEach(function(s){
+      if (s.value <= 0) return;
+      var color = css.getPropertyValue(s.cssVar).trim();
+      var frac = s.value / total;
+      var seg = document.createElement("div");
+      seg.className = "seg";
+      seg.style.background = color;
+      seg.style.width = (frac*100) + "%";
+      barEl.appendChild(seg);
+      var row = document.createElement("div");
+      row.className = "row";
+      row.innerHTML = '<span class="sw" style="background:'+color+'"></span><span class="name">'+s.label+'</span><span class="pct">'+Math.round(frac*100)+'%</span><span class="amt mono">'+formatMoney(s.value)+'</span>';
+      legendEl.appendChild(row);
+    });
+
+    custOrder.sort(function(a,b){ return cust[b].total - cust[a].total; });
+    custOrder.forEach(function(k, idx){
+      var c = cust[k];
+      var row = document.createElement("div");
+      row.className = "row";
+      row.innerHTML =
+        '<span class="sw" style="background:'+catColor(idx)+'"></span>' +
+        '<span class="name">'+escapeHtml(c.label)+(c.unpaid > 0 ? ' <span class="owed">· '+formatMoney(c.unpaid)+' unpaid</span>' : '')+'</span>' +
+        '<span class="pct">'+Math.round(c.total/total*100)+'%</span>' +
+        '<span class="amt mono">'+formatMoney(c.total)+'</span>';
+      custEl.appendChild(row);
+    });
+  }
+  document.getElementById("salesMonth").addEventListener("change", function(){ renderAnalytics(); });
 
   function dateDiffDays(a,b){
     return Math.round((new Date(b+"T00:00:00") - new Date(a+"T00:00:00")) / 86400000);
@@ -1669,7 +1880,7 @@
       // the customer is what actually varies.
       var groups = {}, order = [];
       inRange.filter(function(t){ return t.type==="income"; }).forEach(function(t){
-        var label = payerNameOf(t) || "Other";
+        var label = customerGroupName(t) || "Other";
         var key = label.toLowerCase();
         if (!groups[key]){ groups[key] = {label:label, value:0}; order.push(key); }
         groups[key].value += t.amount;
@@ -1844,33 +2055,71 @@
     var prev = sel.value;
     var names = knownPayers().slice().sort(function(a,b){ return a.localeCompare(b); });
     sel.innerHTML = '<option value="">Choose a customer…</option>';
-    names.forEach(function(name){
+
+    function addOpt(parent, value, text){
       var opt = document.createElement("option");
-      opt.value = name;
-      opt.textContent = name;
-      sel.appendChild(opt);
-    });
-    if (prev && names.some(function(n){ return n === prev; })){
-      sel.value = prev;
+      opt.value = value;
+      opt.textContent = text;
+      parent.appendChild(opt);
     }
+
+    // Mother clients first, each with an "all branches" entry on top and its
+    // branches below; everyone not in a group follows under "Other customers".
+    var byKey = {};
+    names.forEach(function(n){ byKey[n.toLowerCase()] = n; });
+    var inGroup = {};
+    var groups = getGroups().slice().sort(function(a,b){ return String(a.name).localeCompare(String(b.name)); });
+    groups.forEach(function(g){
+      var members = (g.branches || []).filter(function(k){ return byKey[k]; })
+        .map(function(k){ return byKey[k]; }).sort(function(a,b){ return a.localeCompare(b); });
+      var og = document.createElement("optgroup");
+      og.label = g.name;
+      addOpt(og, "g:" + g.name, "All of " + g.name + " (" + members.length + (members.length === 1 ? " branch)" : " branches)"));
+      members.forEach(function(n){ inGroup[n.toLowerCase()] = true; addOpt(og, "c:" + n, n); });
+      sel.appendChild(og);
+    });
+    var rest = names.filter(function(n){ return !inGroup[n.toLowerCase()]; });
+    if (rest.length){
+      var ogRest = groups.length ? document.createElement("optgroup") : sel;
+      if (groups.length) ogRest.label = "Other customers";
+      rest.forEach(function(n){ addOpt(ogRest, "c:" + n, n); });
+      if (groups.length) sel.appendChild(ogRest);
+    }
+
+    var stillThere = Array.prototype.some.call(sel.options, function(o){ return o.value === prev; });
+    if (prev && stillThere) sel.value = prev;
     renderCustomerInvoices(sel.value);
   }
   document.getElementById("customerPicker").addEventListener("change", function(){
     renderCustomerInvoices(this.value);
   });
 
-  function renderCustomerInvoices(name){
+  // `selected` is the picker value: "c:<customer>" for one customer, or
+  // "g:<mother client>" for every branch of a mother client together.
+  function renderCustomerInvoices(selected){
     var summary = document.getElementById("customerSummary");
     var empty = document.getElementById("customerEmpty");
-    if (!name){
+    var branchesBox = document.getElementById("customerBranches");
+    if (!selected){
       summary.hidden = true;
       empty.hidden = false;
       return;
     }
+    var isGroup = selected.slice(0,2) === "g:";
+    var name = selected.slice(2);
     var key = name.toLowerCase();
+    var group = isGroup ? groupByName(key) : null;
+    if (isGroup && !group){
+      summary.hidden = true;
+      empty.hidden = false;
+      return;
+    }
+
     var invoices = state.tx.filter(function(t){
-      return t.type === "income" && payerNameOf(t).toLowerCase() === key;
-    }).sort(function(a,b){ return b.date.localeCompare(a.date) || b.createdAt-a.createdAt; });
+      if (t.type !== "income") return false;
+      var k = payerNameOf(t).toLowerCase();
+      return isGroup ? group.branches.indexOf(k) !== -1 : k === key;
+    }).sort(function(a,b){ return b.date.localeCompare(a.date) || (b.createdAt||0)-(a.createdAt||0); });
 
     empty.hidden = true;
     summary.hidden = false;
@@ -1884,9 +2133,313 @@
     document.getElementById("custOwed").textContent = formatMoney(owed);
     document.getElementById("custCount").textContent = invoices.length + (invoices.length===1 ? " invoice" : " invoices");
 
+    // Mother-client view: one row per branch (what it's bought, what it owes).
+    // Tapping a branch drills into just that branch's invoices.
+    var branchList = document.getElementById("customerBranchList");
+    branchList.innerHTML = "";
+    if (isGroup){
+      var br = {}, brOrder = [];
+      invoices.forEach(function(t){
+        var raw = payerNameOf(t), k = raw.toLowerCase();
+        if (!br[k]){ br[k] = {name: raw, total: 0, owed: 0, count: 0}; brOrder.push(k); }
+        br[k].total += t.amount; br[k].count += 1;
+        if (t.paymentMethod === "credit" && !t.paid) br[k].owed += t.amount;
+      });
+      brOrder.sort(function(a,b){ return (br[b].owed - br[a].owed) || br[a].name.localeCompare(br[b].name); });
+      brOrder.forEach(function(k){
+        var b = br[k];
+        var btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "branch-row";
+        btn.innerHTML =
+          '<span class="br-name">'+escapeHtml(b.name)+'<small>'+b.count+(b.count===1?' invoice':' invoices')+'</small></span>' +
+          (b.owed > 0 ? '<span class="br-owed mono">owes '+formatMoney(b.owed)+'</span>' : '') +
+          '<span class="br-total mono">'+formatMoney(b.total)+'</span>' +
+          '<span class="br-chev">›</span>';
+        btn.addEventListener("click", function(){
+          var sel = document.getElementById("customerPicker");
+          sel.value = "c:" + b.name;
+          if (sel.value !== "c:" + b.name) return;
+          renderCustomerInvoices(sel.value);
+          window.scrollTo(0, 0);
+        });
+        branchList.appendChild(btn);
+      });
+      document.getElementById("custBranchCount").textContent = brOrder.length + (brOrder.length===1 ? " branch" : " branches");
+      branchesBox.hidden = false;
+    } else {
+      branchesBox.hidden = true;
+    }
+
     var list = document.getElementById("customerInvoiceList");
     list.innerHTML = "";
-    invoices.forEach(function(t){ list.appendChild(entryRow(t, true)); });
+    invoices.forEach(function(t){ list.appendChild(entryRow(t, true, isGroup)); });
+  }
+
+  // ---------- mother clients: manage screen ----------
+  var gmOverlay = document.getElementById("groupsOverlay");
+  var gmTitle = document.getElementById("gmTitle");
+  var gmSub = document.getElementById("gmSub");
+  var gmBody = document.getElementById("gmBody");
+  var gmActions = document.getElementById("gmActions");
+
+  function closeGroupsManager(){
+    gmOverlay.hidden = true;
+    renderCustomerPicker();
+  }
+  gmOverlay.addEventListener("click", function(e){ if (e.target === gmOverlay) closeGroupsManager(); });
+  document.getElementById("manageGroupsBtn").addEventListener("click", function(){
+    renderGroupsList();
+    gmOverlay.hidden = false;
+  });
+
+  function mkBtn(label, cls, handler){
+    var b = document.createElement("button");
+    b.type = "button";
+    b.className = "btn" + (cls ? " " + cls : "");
+    b.textContent = label;
+    b.addEventListener("click", handler);
+    return b;
+  }
+
+  var NAME_ARTICLES = ["la","le","les","el","al","the","l"];
+  function nameFirstWord(name){
+    var words = name.toLowerCase().replace(/[^a-z0-9À-ɏ؀-ۿ\s]/g, " ").split(/\s+/).filter(Boolean);
+    while (words.length > 1 && NAME_ARTICLES.indexOf(words[0]) !== -1) words.shift();
+    return words[0] || "";
+  }
+  function suggestGroups(){
+    var clusters = {}, order = [];
+    knownPayers().forEach(function(n){
+      var k = n.toLowerCase();
+      if (groupOfKey(k)) return;
+      var w = nameFirstWord(n);
+      if (w.length < 3) return;
+      if (!clusters[w]){ clusters[w] = []; order.push(w); }
+      clusters[w].push(n);
+    });
+    return order.filter(function(w){
+      // Two or more loose customers share the word, or one more is joining a
+      // mother client that already carries that name.
+      return clusters[w].length >= 2 || !!groupByName(w);
+    }).map(function(w){
+      var existing = groupByName(w);
+      return {
+        name: existing ? existing.name : w.charAt(0).toUpperCase() + w.slice(1),
+        members: clusters[w].slice().sort(function(a,b){ return a.localeCompare(b); })
+      };
+    }).sort(function(a,b){ return a.name.localeCompare(b.name); });
+  }
+  function applySuggestion(s){
+    var keys = s.members.map(function(n){ return n.toLowerCase(); });
+    var existing = groupByName(s.name.toLowerCase());
+    if (existing){
+      keys.forEach(function(k){ if (existing.branches.indexOf(k) === -1) existing.branches.push(k); });
+    } else {
+      getGroups().push({name: s.name, branches: keys});
+    }
+    saveSettings();
+  }
+
+  function renderGroupsList(){
+    gmTitle.textContent = "Mother clients";
+    gmSub.textContent = "Bundle a chain's branches under one name — e.g. “Tawfeer” with all 9 of its shops — to see everything they bought and owe in one place.";
+    gmBody.innerHTML = "";
+    gmActions.innerHTML = "";
+
+    // Suggestions: customers not yet in a mother client whose names start with
+    // the same word ("Tawfeer Jbeil", "Tawfeer Hamra"…). Leading articles are
+    // skipped so "La valeur zalka" and "Valeur Zalka" land together.
+    var suggestions = suggestGroups();
+    if (suggestions.length){
+      var sh = document.createElement("div");
+      sh.className = "section-head";
+      sh.innerHTML = '<h2 style="margin:0;font-size:15px;">Found in your customers</h2>';
+      gmBody.appendChild(sh);
+      var sl = document.createElement("div");
+      sl.className = "branch-list";
+      sl.style.marginBottom = "18px";
+      suggestions.forEach(function(s){
+        var btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "branch-row";
+        btn.innerHTML =
+          '<span class="br-name">'+escapeHtml(s.name)+'<small>'+escapeHtml(s.members.join(", "))+'</small></span>' +
+          '<span class="br-chev">Group ›</span>';
+        btn.addEventListener("click", function(){
+          applySuggestion(s);
+          renderGroupsList();
+          refreshViews();
+          showToast("Grouped " + s.members.length + " under " + s.name);
+        });
+        sl.appendChild(btn);
+      });
+      gmBody.appendChild(sl);
+      if (suggestions.length > 1){
+        var allBtn = mkBtn("Group all " + suggestions.length + " automatically", "block", function(){
+          suggestions.forEach(applySuggestion);
+          renderGroupsList();
+          refreshViews();
+          showToast("Created " + suggestions.length + " mother clients");
+        });
+        allBtn.style.marginBottom = "18px";
+        gmBody.appendChild(allBtn);
+      }
+    }
+
+    var groups = getGroups();
+    if (!groups.length){
+      if (!suggestions.length) gmBody.innerHTML = '<div class="empty-state">No mother clients yet.</div>';
+    } else {
+      var list = document.createElement("div");
+      list.className = "branch-list";
+      groups.slice().sort(function(a,b){ return String(a.name).localeCompare(String(b.name)); }).forEach(function(g){
+        var n = (g.branches || []).length;
+        var btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "branch-row";
+        btn.innerHTML =
+          '<span class="br-name">'+escapeHtml(g.name)+'<small>'+n+(n===1?' branch':' branches')+'</small></span>' +
+          '<span class="br-chev">Edit ›</span>';
+        btn.addEventListener("click", function(){ renderGroupEditor(g); });
+        list.appendChild(btn);
+      });
+      gmBody.appendChild(list);
+    }
+    gmActions.appendChild(mkBtn("Close", "", closeGroupsManager));
+    gmActions.appendChild(mkBtn("New mother client", "primary", function(){ renderGroupEditor(null); }));
+  }
+
+  function renderGroupEditor(group){
+    var isNew = !group;
+    gmTitle.textContent = isNew ? "New mother client" : "Edit " + group.name;
+    gmSub.textContent = "Tick every customer that is a branch of it. Entries themselves are never changed.";
+    gmBody.innerHTML = "";
+    gmActions.innerHTML = "";
+
+    var selected = {};
+    if (group) (group.branches || []).forEach(function(k){ selected[k] = true; });
+
+    var names = knownPayers().slice().sort(function(a,b){ return a.localeCompare(b); });
+    // Branches already saved in the group but with no invoices left still
+    // need a checkbox, or saving would silently drop them.
+    var have = {};
+    names.forEach(function(n){ have[n.toLowerCase()] = true; });
+    Object.keys(selected).forEach(function(k){ if (!have[k]){ names.push(k); have[k] = true; } });
+
+    var nameField = document.createElement("div");
+    nameField.className = "field";
+    nameField.innerHTML = '<label>Mother client name</label><input class="text-input" type="text" id="gmName" placeholder="e.g. Tawfeer" autocomplete="off">';
+    gmBody.appendChild(nameField);
+    var nameInput = nameField.querySelector("input");
+    nameInput.value = group ? group.name : "";
+
+    var filterField = document.createElement("div");
+    filterField.className = "field";
+    filterField.style.marginBottom = "4px";
+    filterField.innerHTML = '<label>Branches</label><input class="text-input" type="search" placeholder="Filter customers… (e.g. tawfeer)" autocomplete="off">';
+    gmBody.appendChild(filterField);
+    var filterInput = filterField.querySelector("input");
+
+    var tools = document.createElement("div");
+    tools.className = "gm-tools";
+    gmBody.appendChild(tools);
+    var countEl = document.createElement("div");
+    countEl.className = "field-hint";
+    countEl.style.marginBottom = "4px";
+    gmBody.appendChild(countEl);
+
+    var listEl = document.createElement("div");
+    gmBody.appendChild(listEl);
+
+    function shownNames(){
+      var q = filterInput.value.trim().toLowerCase();
+      return names.filter(function(n){ return !q || n.toLowerCase().indexOf(q) !== -1; });
+    }
+    function updateCount(){
+      var c = Object.keys(selected).filter(function(k){ return selected[k]; }).length;
+      countEl.textContent = c + (c === 1 ? " branch selected" : " branches selected");
+    }
+    function drawList(){
+      listEl.innerHTML = "";
+      var shown = shownNames();
+      if (!shown.length){
+        listEl.innerHTML = '<div class="empty-state" style="padding:12px;">No customers match.</div>';
+      }
+      shown.forEach(function(n){
+        var k = n.toLowerCase();
+        var other = groupOfKey(k);
+        var otherName = other && other !== group ? other.name : "";
+        var row = document.createElement("label");
+        row.className = "gm-check";
+        row.innerHTML =
+          '<input type="checkbox"><span class="gm-name">'+escapeHtml(n)+
+          (otherName ? '<br><span class="gm-in">now in '+escapeHtml(otherName)+' — ticking moves it here</span>' : '')+'</span>';
+        var cb = row.querySelector("input");
+        cb.checked = !!selected[k];
+        cb.addEventListener("change", function(){ selected[k] = cb.checked; updateCount(); });
+        listEl.appendChild(row);
+      });
+      updateCount();
+    }
+    filterInput.addEventListener("input", drawList);
+
+    tools.appendChild(mkBtn("Tick all shown", "", function(){
+      shownNames().forEach(function(n){ selected[n.toLowerCase()] = true; });
+      drawList();
+    }));
+    tools.appendChild(mkBtn("Untick all shown", "", function(){
+      shownNames().forEach(function(n){ selected[n.toLowerCase()] = false; });
+      drawList();
+    }));
+    drawList();
+
+    if (!isNew){
+      var del = mkBtn("Delete this mother client", "danger block", function(){
+        showConfirm("Delete the mother client “"+group.name+"”? Its branches go back to being separate customers. No invoices are deleted.", "Delete").then(function(ok){
+          if (!ok) return;
+          var gs = getGroups();
+          var idx = gs.indexOf(group);
+          if (idx !== -1) gs.splice(idx, 1);
+          saveSettings();
+          renderGroupsList();
+          refreshViews();
+          showToast("Mother client deleted");
+        });
+      });
+      del.style.marginTop = "18px";
+      gmBody.appendChild(del);
+    }
+
+    gmActions.appendChild(mkBtn("Back", "", renderGroupsList));
+    gmActions.appendChild(mkBtn("Save", "primary", function(){
+      var nm = nameInput.value.trim();
+      if (!nm){ showAlert("Give the mother client a name."); return; }
+      var dupe = getGroups().some(function(g){ return g !== group && String(g.name).toLowerCase() === nm.toLowerCase(); });
+      if (dupe){ showAlert("There's already a mother client called “"+nm+"”."); return; }
+      var keys = Object.keys(selected).filter(function(k){ return selected[k]; });
+      if (!keys.length){ showAlert("Tick at least one branch."); return; }
+
+      var gs = getGroups();
+      // A customer belongs to one mother client at a time: take the ticked
+      // ones out of any other group, and drop groups that end up empty.
+      gs.forEach(function(g){
+        if (g === group) return;
+        g.branches = (g.branches || []).filter(function(k){ return keys.indexOf(k) === -1; });
+      });
+      state.settings.groups = gs.filter(function(g){ return g === group || (g.branches && g.branches.length); });
+      gs = state.settings.groups;
+      if (group){
+        group.name = nm;
+        group.branches = keys;
+      } else {
+        gs.push({name: nm, branches: keys});
+      }
+      saveSettings();
+      refreshViews();
+      showToast("Saved " + nm);
+      renderGroupsList();
+    }));
   }
 
   function renderPayerOptions(preferredName){
@@ -2159,6 +2712,18 @@
           if (!ok) return;
           valid.forEach(function(t){ t.id = t.id || uid(); t.createdAt = t.createdAt || Date.now(); t.example=false; });
           state.tx = state.tx.concat(valid);
+          // Bring mother clients along too, merging with any already here.
+          if (parsed && parsed.settings && Array.isArray(parsed.settings.groups)){
+            parsed.settings.groups.forEach(function(g){
+              if (!g || !g.name || !Array.isArray(g.branches)) return;
+              var ex = groupByName(String(g.name).toLowerCase());
+              if (ex){
+                g.branches.forEach(function(k){ if (ex.branches.indexOf(k) === -1) ex.branches.push(k); });
+              } else {
+                getGroups().push({name: String(g.name), branches: g.branches.slice()});
+              }
+            });
+          }
           save();
           refreshViews();
           showToast("Imported " + valid.length + " entries");
